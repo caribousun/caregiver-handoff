@@ -246,7 +246,7 @@ button:active { transform: scale(0.985); }
 .actions .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 560px) { .actions .pair { grid-template-columns: 1fr; } }
 
-/* ---------- Private access details: in-app only, never printed ---------- */
+/* ---------- Private access details: never printed, never sent ---------- */
 .private-group {
   margin: 6px 0 14px;
   border: 1px solid #e7d3ac;
@@ -408,6 +408,10 @@ footer.app-footer .heart { color: var(--teal); }
 .share-guidance {
   margin: 0; padding: 0 4px;
   color: #8f2f20; font-weight: 650; font-size: 0.97rem;
+}
+.backup-note {
+  margin: 0; padding: 0 4px;
+  color: #52665f; font-size: 0.93rem; line-height: 1.5;
 }
 .print-opt {
   display: flex; gap: 10px; align-items: flex-start;

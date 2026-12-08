@@ -719,7 +719,7 @@
     }).join('');
     document.getElementById('preview-summary').innerHTML =
       '<strong>The printed sheet includes:</strong><ul>' + items + '</ul>' +
-      '<p class="excluded">Never included: Wi-Fi password, alarm code, locks and keys. Those stay in the app only.</p>';
+      '<p class="excluded">Never included: Wi-Fi password, alarm code, locks and keys. Access codes never appear on this sheet, and the app never sends them anywhere.</p>';
   }
 
   document.getElementById('btn-preview-print').addEventListener('click', function () {
