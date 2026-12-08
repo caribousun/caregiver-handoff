@@ -16,7 +16,7 @@
         { key: 'name', label: 'Medication name', type: 'text', placeholder: 'e.g. Metformin', full: false },
         { key: 'dose', label: 'Dose', type: 'text', placeholder: 'e.g. 500 mg, one tablet', full: false },
         { key: 'time', label: 'Time given', type: 'text', placeholder: 'e.g. 8:00 a.m. and 8:00 p.m.', full: false },
-        { key: 'notes', label: 'Notes', type: 'text', placeholder: 'e.g. With food. In the blue pill box.', full: true }
+        { key: 'notes', label: 'Notes', type: 'textarea', placeholder: 'e.g. With food. In the blue pill box.', full: true }
       ]
     },
     routine: {
@@ -25,7 +25,7 @@
       fields: [
         { key: 'time', label: 'Time', type: 'text', placeholder: 'e.g. 7:00 a.m.', full: false },
         { key: 'activity', label: 'Activity', type: 'text', placeholder: 'e.g. Wake up, bathroom, wash up', full: false },
-        { key: 'notes', label: 'Notes', type: 'text', placeholder: 'e.g. She likes tea first thing.', full: true }
+        { key: 'notes', label: 'Notes', type: 'textarea', placeholder: 'e.g. She likes tea first thing.', full: true }
       ]
     },
     contacts: {
@@ -35,7 +35,7 @@
         { key: 'name', label: 'Name', type: 'text', placeholder: 'e.g. Daniel Ellis', full: false },
         { key: 'relation', label: 'Relation', type: 'text', placeholder: 'e.g. Son', full: false },
         { key: 'phone', label: 'Phone', type: 'tel', placeholder: 'e.g. 555-014-3300', full: false, callLink: true },
-        { key: 'notes', label: 'Notes', type: 'text', placeholder: 'e.g. Has a house key. Lives ten minutes away.', full: true }
+        { key: 'notes', label: 'Notes', type: 'textarea', placeholder: 'e.g. Has a house key. Lives ten minutes away.', full: true }
       ]
     },
     appointments: {
@@ -55,7 +55,10 @@
       recipient: { name: '', preferredName: '', dob: '', conditions: '', allergies: '', mobility: '', communication: '' },
       medical: { primaryDoctor: '', primaryDoctorPhone: '', specialists: '', pharmacy: '', pharmacyPhone: '', hospital: '', insurance: '' },
       notes: { important: '' },
-      house: { wifi: '', alarms: '', pets: '', meals: '', other: '' },
+      house: { wifiNetwork: '', pets: '', meals: '', other: '' },
+      /* Private access details: stored on device, shown in the app,
+         and deliberately NEVER referenced by the print template. */
+      access: { wifiPassword: '', alarmCode: '', locks: '' },
       medications: [], routine: [], contacts: [], appointments: []
     };
   }
@@ -83,11 +86,15 @@
       important: 'She gets anxious after dark. A cup of tea and the radio on low help her settle. She loves the photo albums in the living room bookcase. Please lock the front door at night and leave the hallway light on.'
     },
     house: {
-      wifi: 'Network EllisHome. The password is on the note on the fridge.',
-      alarms: 'No alarm system. Spare key is with the neighbor at number 12.',
+      wifiNetwork: 'EllisHome',
       pets: 'Biscuit, a small friendly dog. Feed him at 7 a.m. and 5 p.m., one scoop each time. Do not let him out the front door.',
       meals: 'Light breakfast, main meal at noon, light supper. Low-salt meals, please. Prepared food is labeled in the fridge.',
       other: 'Thermostat stays at 72. Laundry instructions are taped above the washer.'
+    },
+    access: {
+      wifiPassword: 'SunnyDay-1948 (fictional sample)',
+      alarmCode: '2468 (fictional sample)',
+      locks: 'Spare key is under the blue flower pot by the back door. Garage code 7734 (fictional sample).'
     },
     medications: [
       { name: 'Metformin', dose: '500 mg, one tablet', time: '8:00 a.m. and 8:00 p.m.', notes: 'Always with food. Morning and evening slots of the blue pill box.' },
@@ -164,11 +171,19 @@
     var inputs = document.querySelectorAll('[data-bind]');
     inputs.forEach(function (input) {
       input.value = getPath(input.getAttribute('data-bind')) || '';
+      if (input.dataset.bound) return; // refresh values only; never stack listeners
+      input.dataset.bound = '1';
       input.addEventListener('input', function () {
         setPath(input.getAttribute('data-bind'), input.value);
         save();
       });
     });
+  }
+
+  /* Notes fields grow with their content so long notes never clip. */
+  function autoGrow(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight + 4, 320) + 'px';
   }
 
   /* ---------- dynamic lists ---------- */
@@ -204,27 +219,35 @@
         label.className = 'field' + (f.full ? ' full' : '');
         var span = document.createElement('span');
         span.textContent = f.label;
-        var input = document.createElement('input');
-        input.type = f.type;
+        var input;
+        if (f.type === 'textarea') {
+          input = document.createElement('textarea');
+          input.className = 'autogrow';
+          input.rows = 2;
+        } else {
+          input = document.createElement('input');
+          input.type = f.type;
+        }
         input.value = row[f.key] || '';
         input.placeholder = f.placeholder || '';
         input.setAttribute('aria-label', f.label);
         input.addEventListener('input', function () {
           row[f.key] = input.value;
           save();
-          if (f.callLink) updateCallLink(wrap, input.value);
+          if (f.type === 'textarea') autoGrow(input);
+          updateCallLink(wrap, row); // live label + href (no-op outside contact rows)
         });
         label.appendChild(span);
         label.appendChild(input);
         grid.appendChild(label);
+        if (f.type === 'textarea') setTimeout(function () { autoGrow(input); }, 0);
 
         if (f.callLink) {
           var link = document.createElement('a');
           link.className = 'call-link';
-          link.textContent = '\u260E Call ' + (row.name || 'this number');
           link.setAttribute('aria-label', 'Call this contact');
           grid.appendChild(link);
-          setTimeout(function () { updateCallLink(wrap, row[f.key]); }, 0);
+          setTimeout(function () { updateCallLink(wrap, row); }, 0);
         }
       });
 
@@ -247,10 +270,12 @@
     });
   }
 
-  function updateCallLink(wrap, phone) {
+  function updateCallLink(wrap, row) {
     var link = wrap.querySelector('.call-link');
     if (!link) return;
-    var digits = String(phone || '').replace(/[^0-9+]/g, '');
+    var who = row.name && row.name.trim() ? row.name.trim() : 'this number';
+    link.textContent = '\u260E Call ' + who;
+    var digits = String(row.phone || '').replace(/[^0-9+]/g, '');
     if (digits.replace(/[^0-9]/g, '').length >= 7) {
       link.href = 'tel:' + digits;
       link.classList.add('on');
@@ -300,26 +325,43 @@
   document.getElementById('handoff-form').addEventListener('submit', function (e) { e.preventDefault(); });
 
   /* ---------- print sheet ---------- */
+  var PS_MARK =
+    '<svg class="ps-mark" viewBox="0 0 48 48" aria-hidden="true">' +
+    '<path d="M24 35.6C19.4 31.2 12.6 25.9 12.6 19.7c0-3.9 3-6.5 6.3-6.5 2.2 0 4.1 1.2 5.1 3.1.9-1.9 2.9-3.1 5.1-3.1 3.3 0 6.3 2.6 6.3 6.5 0 6.2-6.8 11.5-11.4 15.9z" fill="#0d746e"/>' +
+    '<path d="M14.8 39.6Q24 44.2 33.2 39.6" fill="none" stroke="#d9a45b" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
   function kv(label, value) {
     if (!value) return '';
-    return '<p class="kv"><b>' + esc(label) + ':</b> ' + esc(value) + '</p>';
+    return '<div class="kv"><b>' + esc(label) + '</b><span>' + esc(value) + '</span></div>';
   }
   function para(value) {
     return value ? '<p>' + esc(value) + '</p>' : '';
   }
   function emptyLine(text) { return '<p class="empty">' + esc(text) + '</p>'; }
 
+  /* headers: strings, or { t: text, cls: className } for column styling */
   function table(headers, rows) {
     if (!rows.length) return '';
     var out = '<table><thead><tr>';
-    headers.forEach(function (h) { out += '<th>' + esc(h) + '</th>'; });
+    headers.forEach(function (h) {
+      if (typeof h === 'string') out += '<th>' + esc(h) + '</th>';
+      else out += '<th class="' + esc(h.cls || '') + '">' + esc(h.t) + '</th>';
+    });
     out += '</tr></thead><tbody>';
     rows.forEach(function (cells) {
       out += '<tr>';
-      cells.forEach(function (c) { out += '<td>' + esc(c || '') + '</td>'; });
+      cells.forEach(function (c, i) {
+        var h = headers[i];
+        var cls = (typeof h === 'object' && h.cls) ? ' class="' + esc(h.cls) + '"' : '';
+        out += '<td' + cls + '>' + esc(c || '') + '</td>';
+      });
       out += '</tr>';
     });
     return out + '</tbody></table>';
+  }
+
+  function psSec(title, inner, cls) {
+    return '<section class="ps-sec' + (cls ? ' ' + cls : '') + '"><h2>' + esc(title) + '</h2>' + inner + '</section>';
   }
 
   function buildPrintSheet() {
@@ -329,73 +371,84 @@
     var updated = now.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
     var out = '';
 
-    out += '<div class="ps-head"><div><h1>Caregiver Handoff</h1>' +
-      '<p class="ps-meta">Care instructions and daily plan &middot; Updated ' + esc(updated) + '</p></div>' +
+    out += '<div class="ps-head"><div class="ps-brand">' + PS_MARK + '<div><h1>Caregiver Handoff</h1>' +
+      '<p class="ps-meta">Care instructions and daily plan &middot; Updated ' + esc(updated) + '</p></div></div>' +
       '<div class="for">Care for<b>' + esc(name) + '</b>' +
-      (r.preferredName ? 'Prefers to be called ' + esc(r.preferredName) : '') + '</div></div>';
+      (r.preferredName ? 'Prefers to be called ' + esc(r.preferredName) : '') + '</div></div>' +
+      '<div class="ps-goldrule"></div>';
 
-    out += '<h2>In an Emergency</h2>';
-    out += '<p><b>Call 911 first</b> for any emergency, then call the contacts below.</p>';
+    var emergency = '<p><b>Call 911 first</b> for any emergency, then call the contacts below.</p>';
     if (data.contacts.length) {
-      out += table(['Name', 'Relation', 'Phone', 'Notes'],
+      emergency += table(['Name', 'Relation', { t: 'Phone', cls: 'c-phone' }, 'Notes'],
         data.contacts.map(function (c) { return [c.name, c.relation, c.phone, c.notes]; }));
     } else {
-      out += emptyLine('No emergency contacts recorded.');
+      emergency += emptyLine('No emergency contacts recorded.');
     }
+    out += psSec('In an Emergency', emergency);
 
-    out += '<h2>About ' + esc(r.preferredName || name) + '</h2>';
-    out += kv('Date of birth', r.dob);
-    out += kv('Conditions', r.conditions);
-    if (r.allergies) out += '<div class="alert"><b>Allergies:</b> ' + esc(r.allergies) + '</div>';
-    out += kv('Mobility', r.mobility);
-    out += kv('Communication', r.communication);
+    var about = '';
+    about += kv('Date of birth', r.dob);
+    about += kv('Conditions', r.conditions);
+    if (r.allergies) about += '<div class="alert"><b>Allergies:</b> ' + esc(r.allergies) + '</div>';
+    about += kv('Mobility', r.mobility);
+    about += kv('Communication', r.communication);
     if (!r.dob && !r.conditions && !r.mobility && !r.communication && !r.allergies) {
-      out += emptyLine('No recipient details recorded yet.');
+      about += emptyLine('No recipient details recorded yet.');
     }
+    out += psSec('About ' + (r.preferredName || name), about);
 
-    out += '<h2>Medications</h2>';
+    var meds = '';
     if (data.medications.length) {
-      out += table(['Medication', 'Dose', 'Time', 'Notes'],
+      meds += table(['Medication', 'Dose', 'Time', 'Notes'],
         data.medications.map(function (x) { return [x.name, x.dose, x.time, x.notes]; }));
-    } else out += emptyLine('No medications recorded.');
+    } else meds += emptyLine('No medications recorded.');
+    out += psSec('Medications', meds, 'flow');
 
-    out += '<h2>Daily Routine</h2>';
+    var routine = '';
     if (data.routine.length) {
-      out += table(['Time', 'Activity', 'Notes'],
+      routine += table(['Time', 'Activity', 'Notes'],
         data.routine.map(function (x) { return [x.time, x.activity, x.notes]; }));
-    } else out += emptyLine('No routine recorded.');
+    } else routine += emptyLine('No routine recorded.');
+    out += psSec('Daily Routine', routine, 'flow');
 
-    out += '<h2>Doctors and Pharmacy</h2>';
-    out += kv('Primary doctor', m.primaryDoctor + (m.primaryDoctorPhone ? ' — ' + m.primaryDoctorPhone : ''));
-    out += kv('Specialists', m.specialists);
-    out += kv('Pharmacy', m.pharmacy + (m.pharmacyPhone ? ' — ' + m.pharmacyPhone : ''));
-    out += kv('Preferred hospital', m.hospital);
-    out += kv('Insurance', m.insurance);
+    var doctors = '';
+    doctors += kv('Primary doctor', m.primaryDoctor + (m.primaryDoctorPhone ? ' \u2014 ' + m.primaryDoctorPhone : ''));
+    doctors += kv('Specialists', m.specialists);
+    doctors += kv('Pharmacy', m.pharmacy + (m.pharmacyPhone ? ' \u2014 ' + m.pharmacyPhone : ''));
+    doctors += kv('Preferred hospital', m.hospital);
+    doctors += kv('Insurance', m.insurance);
     if (!m.primaryDoctor && !m.specialists && !m.pharmacy && !m.hospital && !m.insurance) {
-      out += emptyLine('No doctor or pharmacy details recorded.');
+      doctors += emptyLine('No doctor or pharmacy details recorded.');
     }
+    out += psSec('Doctors and Pharmacy', doctors);
 
-    out += '<h2>Appointments</h2>';
+    var appts = '';
     if (data.appointments.length) {
-      out += table(['When', 'Appointment', 'Where', 'Transport'],
+      appts += table(['When', 'Appointment', 'Where', 'Transport'],
         data.appointments.map(function (x) { return [x.when, x.what, x.where, x.transport]; }));
-    } else out += emptyLine('No appointments recorded.');
+    } else appts += emptyLine('No appointments recorded.');
+    out += psSec('Appointments', appts);
 
-    out += '<h2>Important Notes</h2>';
-    out += data.notes.important ? para(data.notes.important) : emptyLine('No notes recorded.');
+    out += psSec('Important Notes',
+      data.notes.important ? para(data.notes.important) : emptyLine('No notes recorded.'));
 
-    out += '<h2>House Notes</h2>';
-    out += kv('Wi-Fi', h.wifi);
-    out += kv('Alarms and locks', h.alarms);
-    out += kv('Pets'.replace('pets', 'Pets'), h.pets);
-    out += kv('Meals and food', h.meals);
-    out += kv('Other', h.other);
-    if (!h.wifi && !h.alarms && !h.pets && !h.meals && !h.other) {
-      out += emptyLine('No house notes recorded.');
+    /* House Notes print from the non-secret fields only. The `access`
+       group (Wi-Fi password, alarm code, locks/keys) is intentionally
+       not referenced anywhere in this template: exclusion by design. */
+    var house = '';
+    house += kv('Wi-Fi network', h.wifiNetwork);
+    house += kv('Pets'.replace('pets', 'Pets'), h.pets);
+    house += kv('Meals and food', h.meals);
+    house += kv('Other', h.other);
+    if (!h.wifiNetwork && !h.pets && !h.meals && !h.other) {
+      house += emptyLine('No house notes recorded.');
     }
+    out += psSec('House Notes', house);
 
-    out += '<div class="foot"><span>Caregiver Handoff</span><span>Prepared ' + esc(updated) +
-      ' &middot; Keep this sheet where the caregiver can find it.</span></div>';
+    /* Repeating footer: position:fixed repeats on every printed page in
+       Chromium; @page margin boxes carry the page numbers where supported. */
+    out += '<div class="ps-foot"><span class="ps-foot-brand">' + PS_MARK + 'Caregiver Handoff</span>' +
+      '<span>Prepared ' + esc(updated) + ' &middot; Keep this sheet where the caregiver can find it.</span></div>';
 
     document.getElementById('print-sheet').innerHTML = out;
   }

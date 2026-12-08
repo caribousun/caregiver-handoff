@@ -6,7 +6,7 @@
 :root {
   --teal: #0d746e;
   --teal-deep: #085c56;
-  --teal-bright: #1a9c92;
+  --teal-bright: #168179; /* darkened from #1a9c92: white text now 4.72:1 (WCAG AA) */
   --teal-soft: #e4f1ef;
   --teal-mist: #f2f8f6;
   --cream: #fdf8f1;
@@ -31,7 +31,7 @@ body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   background:
-    radial-gradient(1100px 480px at 50% -180px, rgba(26, 156, 146, 0.14), rgba(26, 156, 146, 0) 70%),
+    radial-gradient(1100px 480px at 50% -180px, rgba(22, 129, 121, 0.14), rgba(22, 129, 121, 0) 70%),
     var(--cream);
   color: var(--ink);
   line-height: 1.55;
@@ -71,9 +71,32 @@ header.app-header h1 {
 }
 header.app-header p { margin: 0 auto; max-width: 30em; opacity: 0.94; font-size: 1.02rem; }
 header.app-header .rule {
-  width: 54px; height: 3px; border-radius: 3px;
+  width: 76px; height: 3px; border-radius: 3px;
   background: var(--gold); margin: 14px auto 0; opacity: 0.95;
 }
+
+/* ---------- Section jump nav: sticky mini bar under the header ---------- */
+.jump-nav {
+  position: sticky; top: 0; z-index: 60;
+  display: flex; gap: 6px;
+  padding: 9px 12px;
+  overflow-x: auto; white-space: nowrap;
+  background: rgba(253, 248, 241, 0.92);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+.jump-nav::-webkit-scrollbar { display: none; }
+.jump-nav a {
+  flex: 0 0 auto;
+  color: var(--teal-deep); text-decoration: none;
+  font-size: 0.86rem; font-weight: 650;
+  padding: 7px 13px; border-radius: 999px;
+  background: var(--teal-soft);
+  transition: background 0.2s var(--ease);
+}
+.jump-nav a:hover, .jump-nav a:focus-visible { background: #cfe7e2; outline: none; }
+section.card { scroll-margin-top: 66px; }
 
 /* ---------- Layout & cards ---------- */
 main { max-width: 780px; margin: 0 auto; padding: 22px 14px 44px; }
@@ -101,7 +124,7 @@ section.card:focus-within { box-shadow: var(--shadow-lift); }
 }
 .icon-badge svg { width: 26px; height: 26px; }
 section.card h2 { margin: 0; font-size: 1.28rem; font-weight: 750; color: var(--teal-deep); letter-spacing: 0.1px; }
-section.card .hint { margin: 2px 0 14px 58px; color: var(--ink-soft); font-size: 0.93rem; }
+section.card .hint { margin: 2px 0 14px 58px; color: #52665f; font-size: 0.97rem; }
 @media (max-width: 560px) { section.card .hint { margin-left: 0; } }
 
 /* ---------- Fields ---------- */
@@ -123,6 +146,8 @@ input[type="datetime-local"], textarea, select {
   transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), background 0.2s var(--ease);
 }
 textarea { min-height: 86px; resize: vertical; }
+textarea.autogrow { min-height: 64px; resize: none; overflow: hidden; }
+::placeholder { color: #66796f; opacity: 1; }
 input:hover, textarea:hover { border-color: #c3d6d0; }
 input:focus, textarea:focus, select:focus {
   outline: none;
@@ -155,7 +180,7 @@ input:focus, textarea:focus, select:focus {
 
 /* ---------- Empty states ---------- */
 .empty-state {
-  border: 1.5px dashed #c3d6d0;
+  border: 1px solid var(--line);
   border-radius: 14px;
   padding: 18px 14px;
   margin-bottom: 12px;
@@ -179,14 +204,15 @@ button {
 }
 button:active { transform: scale(0.985); }
 .btn-add {
-  background: var(--teal-soft);
+  background: linear-gradient(180deg, #d8ece7, var(--teal-soft));
   color: var(--teal-deep);
   font-weight: 700;
   width: 100%;
   margin: 2px 0 16px;
-  border: 1.5px dashed rgba(13, 116, 110, 0.55);
+  border: 1.5px solid rgba(13, 116, 110, 0.4);
+  box-shadow: 0 4px 12px -6px rgba(8, 92, 86, 0.35);
 }
-.btn-add:hover { background: #d3e9e4; }
+.btn-add:hover { background: linear-gradient(180deg, #cfe7e2, #d8ece7); }
 .btn-remove {
   background: var(--warn-soft);
   color: var(--warn);
@@ -219,6 +245,19 @@ button:active { transform: scale(0.985); }
 .actions { display: grid; gap: 12px; margin: 24px 0 8px; }
 .actions .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 560px) { .actions .pair { grid-template-columns: 1fr; } }
+
+/* ---------- Private access details: in-app only, never printed ---------- */
+.private-group {
+  margin: 6px 0 14px;
+  border: 1px solid #e7d3ac;
+  background: #fdf9ef;
+  border-radius: 14px;
+  padding: 14px 14px 2px;
+}
+.private-head { display: flex; align-items: center; gap: 8px; color: #7a5a1e; }
+.private-head svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.private-head strong { font-size: 1rem; }
+.private-note { margin: 4px 0 12px; font-size: 0.9rem; color: #6d5a33; }
 
 .saved-note {
   text-align: center; color: var(--teal-deep); font-size: 0.92rem;
@@ -253,6 +292,26 @@ a.call-link.on { display: inline-block; }
 footer.app-footer { text-align: center; color: var(--ink-soft); font-size: 0.88rem; padding: 0 16px 34px; }
 footer.app-footer .heart { color: var(--teal); }
 
+/* ---------- Desktop: designed two-column card flow ---------- */
+@media (min-width: 1100px) {
+  main { max-width: 1140px; padding: 28px 24px 52px; }
+  body {
+    background:
+      radial-gradient(900px 500px at 12% 0%, rgba(22, 129, 121, 0.10), rgba(22, 129, 121, 0) 65%),
+      radial-gradient(900px 500px at 88% 30%, rgba(217, 164, 91, 0.07), rgba(217, 164, 91, 0) 65%),
+      var(--cream);
+  }
+  #handoff-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+    align-items: start;
+  }
+  #handoff-form section.card { margin-bottom: 0; }
+  .actions, .privacy { max-width: 780px; margin-left: auto; margin-right: auto; width: 100%; }
+  .jump-nav { justify-content: center; }
+}
+
 /* ============================================================
    Print: the handoff sheet — designed to look like a document
    from a professional care practice, not a form dump.
@@ -261,46 +320,80 @@ footer.app-footer .heart { color: var(--teal); }
 
 @media print {
   body { background: #fff; }
-  header.app-header, main, footer.app-footer { display: none !important; }
-  #print-sheet { display: block; color: #15211d; font-size: 11pt; line-height: 1.45; }
+  header.app-header, .jump-nav, main, footer.app-footer { display: none !important; }
+  #print-sheet { display: block; color: #15211d; font-size: 10pt; line-height: 1.38; }
 
+  /* Masthead: brand mark, teal rule, gold rule */
   #print-sheet .ps-head {
-    border-bottom: 3.5pt solid #0d746e;
-    padding-bottom: 8pt; margin-bottom: 10pt;
+    padding-bottom: 5pt;
     display: flex; justify-content: space-between; align-items: flex-end;
   }
-  #print-sheet .ps-head h1 { font-size: 21pt; margin: 0; color: #085c56; letter-spacing: 0.2pt; }
-  #print-sheet .ps-head .for { text-align: right; font-size: 11pt; color: #333; }
-  #print-sheet .ps-head .for b { font-size: 13.5pt; color: #15211d; display: block; }
-  #print-sheet .ps-meta { color: #555; font-size: 9.5pt; margin: 0 0 4pt; }
-
-  #print-sheet h2 {
-    font-size: 12.5pt; margin: 13pt 0 5pt; color: #085c56;
-    text-transform: uppercase; letter-spacing: 0.7pt; font-weight: 700;
+  #print-sheet .ps-brand { display: flex; align-items: center; gap: 8pt; }
+  #print-sheet .ps-mark { width: 28pt; height: 28pt; flex: 0 0 auto; }
+  #print-sheet .ps-head h1 { font-size: 18pt; margin: 0; color: #085c56; letter-spacing: 0.2pt; }
+  #print-sheet .ps-head .for { text-align: right; font-size: 10pt; color: #333; }
+  #print-sheet .ps-head .for b { font-size: 12.5pt; color: #15211d; display: block; }
+  #print-sheet .ps-meta { color: #555; font-size: 9pt; margin: 1pt 0 0; }
+  #print-sheet .ps-goldrule {
+    height: 4.5pt; margin-bottom: 7pt;
+    border-top: 3pt solid #0d746e;
+    border-bottom: 1.4pt solid #d9a45b;
   }
+
+  /* Pagination discipline: sections stay together, headings never orphan.
+     Tall table sections (.flow) may break between rows, heading attached. */
+  #print-sheet .ps-sec { break-inside: avoid; page-break-inside: avoid; }
+  #print-sheet .ps-sec.flow { break-inside: auto; page-break-inside: auto; }
+  #print-sheet h2 {
+    font-size: 11.5pt; margin: 8pt 0 3.5pt; color: #085c56;
+    text-transform: uppercase; letter-spacing: 0.7pt; font-weight: 700;
+    break-after: avoid; page-break-after: avoid; break-inside: avoid;
+  }
+  #print-sheet .ps-sec:first-of-type h2 { margin-top: 2pt; }
   #print-sheet h2::after {
     content: ""; display: block; height: 1pt; background: #cfe0da; margin-top: 3pt;
   }
-  #print-sheet p { margin: 2.5pt 0; white-space: pre-wrap; }
-  #print-sheet .kv { margin: 2.5pt 0; }
-  #print-sheet .kv b { display: inline-block; min-width: 128pt; color: #243330; }
+  #print-sheet p { margin: 2pt 0; white-space: pre-wrap; }
+
+  /* Key-value pairs: aligned two-column grid, values hang in their column */
+  #print-sheet .kv {
+    display: grid; grid-template-columns: 112pt 1fr; column-gap: 10pt;
+    margin: 1.5pt 0; break-inside: avoid;
+  }
+  #print-sheet .kv b { color: #243330; }
+  #print-sheet .kv span { white-space: pre-wrap; overflow-wrap: break-word; hyphens: none; }
+
   #print-sheet .alert {
-    border: 1.25pt solid #b3402e; border-radius: 5pt; padding: 6pt 9pt; margin: 4pt 0;
-    background: #fdf1ee;
+    border: 1.25pt solid #b3402e; border-radius: 5pt; padding: 5pt 9pt; margin: 4pt 0;
+    background: #fdf1ee; break-inside: avoid;
   }
   #print-sheet .alert b { color: #8f2f20; }
-  #print-sheet table { width: 100%; border-collapse: collapse; margin: 3pt 0 7pt; }
+  #print-sheet table { width: 100%; border-collapse: collapse; margin: 3pt 0 6pt; }
   #print-sheet th, #print-sheet td {
-    border: 0.75pt solid #b9cbc6; padding: 4.5pt 6pt; text-align: left; vertical-align: top;
+    border: 0.75pt solid #b9cbc6; padding: 3.2pt 5.5pt; text-align: left; vertical-align: top;
+    overflow-wrap: break-word; hyphens: none;
   }
-  #print-sheet th { background: #e4f1ef; font-size: 10pt; color: #085c56; }
+  #print-sheet th { background: #e4f1ef; font-size: 9.5pt; color: #085c56; }
+  #print-sheet tr { break-inside: avoid; }
+  /* Phone numbers never split across lines */
+  #print-sheet td.c-phone, #print-sheet th.c-phone { white-space: nowrap; width: 96pt; }
   #print-sheet .empty { color: #666; font-style: italic; }
-  #print-sheet .foot {
-    margin-top: 14pt; font-size: 9pt; color: #555;
-    border-top: 0.75pt solid #ccc; padding-top: 5pt;
-    display: flex; justify-content: space-between;
+
+  /* Repeating footer on every page (fixed elements repeat in print) */
+  #print-sheet .ps-foot {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    font-size: 8.5pt; color: #555;
+    border-top: 0.75pt solid #ccc; padding-top: 4pt;
+    display: flex; justify-content: space-between; align-items: center;
   }
-  @page { margin: 13mm; }
+  #print-sheet .ps-foot .ps-mark { width: 13pt; height: 13pt; }
+  #print-sheet .ps-foot-brand { display: flex; align-items: center; gap: 4pt; font-weight: 700; color: #085c56; }
+
+  @page {
+    margin: 12mm 12mm 15mm;
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8.5pt; color: #555; }
+    @bottom-left { content: ""; }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

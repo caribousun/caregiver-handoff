@@ -1,7 +1,7 @@
 /* Caregiver Handoff service worker: cache the app shell so the app
    works fully offline after the first load. Cache-first for same-origin
    GET requests; network falling back to cache for navigations. */
-const CACHE = 'caregiver-handoff-v1';
+const CACHE = 'caregiver-handoff-v2';
 const SHELL = [
   './',
   './index.html',
