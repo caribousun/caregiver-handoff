@@ -10,6 +10,13 @@
   var STORAGE_KEY = 'caregiver-handoff-v1';
   var PRINT_OPTS_KEY = 'caregiver-handoff-printopts';
 
+  /* Backup files carry this product id and a format version, so a
+     restore can be validated as really belonging to THIS app before
+     it is allowed to replace anything. */
+  var PRODUCT_ID = 'caregiver-handoff';
+  var BACKUP_VERSION = 1;
+  var SUPPORTED_BACKUP_VERSIONS = [1];
+
   var LIST_DEFS = {
     medications: {
       container: 'list-medications',
@@ -474,9 +481,70 @@
 
   document.getElementById('handoff-form').addEventListener('submit', function (e) { e.preventDefault(); });
 
+  /* ---------- backup validation ----------
+     A backup is checked in order, BEFORE any replace is offered:
+       1. the file parsed as JSON (done by the caller),
+       2. the product id is THIS app's,
+       3. the backup format version is one this app supports,
+       4. the record shape is complete and correctly typed.
+     Any failure returns a plain-language message and the current
+     record is left completely untouched. */
+  function validateRecordShape(rec) {
+    if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return false;
+    var blank = emptyData();
+    var ok = true;
+    ['recipient', 'medical', 'notes', 'house', 'access'].forEach(function (g) {
+      var grp = rec[g];
+      if (!grp || typeof grp !== 'object' || Array.isArray(grp)) { ok = false; return; }
+      Object.keys(blank[g]).forEach(function (k) {
+        if (typeof grp[k] !== 'string') ok = false;
+      });
+    });
+    if (!ok) return false;
+    ['medications', 'routine', 'contacts', 'appointments'].forEach(function (g) {
+      if (!Array.isArray(rec[g])) { ok = false; return; }
+      rec[g].forEach(function (row) {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) { ok = false; return; }
+        LIST_DEFS[g].fields.forEach(function (f) {
+          if (typeof row[f.key] !== 'string') ok = false;
+        });
+        if (g === 'medications') {
+          var log = row.givenLog;
+          if (!log || typeof log !== 'object' || Array.isArray(log)) { ok = false; return; }
+          Object.keys(log).forEach(function (day) {
+            if (!Array.isArray(log[day])) { ok = false; return; }
+            log[day].forEach(function (t) { if (typeof t !== 'string') ok = false; });
+          });
+        }
+      });
+    });
+    return ok;
+  }
+
+  function validateBackup(parsed) {
+    var NOT_A_BACKUP = 'That file does not look like a Caregiver Handoff backup. Nothing was changed.';
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, message: NOT_A_BACKUP };
+    if (parsed.app !== PRODUCT_ID) {
+      if (typeof parsed.app === 'string' && parsed.app) {
+        return { ok: false, message: 'That file is a backup for a different app, not Caregiver Handoff. Nothing was changed.' };
+      }
+      return { ok: false, message: NOT_A_BACKUP };
+    }
+    if (typeof parsed.version !== 'number' || SUPPORTED_BACKUP_VERSIONS.indexOf(parsed.version) === -1) {
+      if (typeof parsed.version === 'number' && parsed.version > BACKUP_VERSION) {
+        return { ok: false, message: 'That backup was made with a newer version of Caregiver Handoff. Update this app, then try the restore again. Nothing was changed.' };
+      }
+      return { ok: false, message: 'That backup uses a format this app does not support. Nothing was changed.' };
+    }
+    if (!validateRecordShape(parsed.data)) {
+      return { ok: false, message: 'That backup file is incomplete or damaged, so it cannot be restored. Nothing was changed.' };
+    }
+    return { ok: true, data: parsed.data };
+  }
+
   /* ---------- backup export / import ---------- */
   document.getElementById('btn-backup').addEventListener('click', function () {
-    var payload = { app: 'caregiver-handoff', version: 1, exported: new Date().toISOString(), data: data };
+    var payload = { app: PRODUCT_ID, version: BACKUP_VERSION, exported: new Date().toISOString(), data: data };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -497,9 +565,16 @@
     file.text().then(function (text) {
       var parsed;
       try { parsed = JSON.parse(text); } catch (e) { parsed = null; }
-      var candidate = parsed && parsed.data ? parsed.data : parsed;
-      if (!candidate || typeof candidate !== 'object' || typeof candidate.recipient !== 'object' || candidate.recipient === null) {
+      if (parsed === null) {
         window.alert('That file does not look like a Caregiver Handoff backup. Nothing was changed.');
+        return;
+      }
+      /* Validate product, version, and record shape BEFORE any
+         replace is offered. Every rejection leaves the current
+         record completely untouched. */
+      var verdict = validateBackup(parsed);
+      if (!verdict.ok) {
+        window.alert(verdict.message);
         return;
       }
       var when = 'an unknown date';
@@ -511,7 +586,7 @@
          entire current record, even one holding only a note or a
          single appointment. */
       if (!window.confirm('Restore the backup from ' + when + '? This replaces EVERYTHING currently in the app — the record you have now will be gone.')) return;
-      data = normalize(candidate);
+      data = normalize(verdict.data);
       bindScalars();
       renderAllLists();
       save();
