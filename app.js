@@ -420,10 +420,41 @@
     });
   });
 
+  /* A record counts as NONEMPTY if anything at all has been entered:
+     any scalar field (recipient, medical, notes, house, access) with
+     non-whitespace text, any list row with any field filled, or any
+     medication given-log entries. Replacing a nonempty record must
+     always be confirmed first — a lone note or a single appointment
+     is real data and must never be silently overwritten. */
+  function recordHasContent(d) {
+    var groups = ['recipient', 'medical', 'notes', 'house', 'access'];
+    for (var i = 0; i < groups.length; i++) {
+      var g = d[groups[i]];
+      if (!g) continue;
+      var gk = Object.keys(g);
+      for (var j = 0; j < gk.length; j++) {
+        if (typeof g[gk[j]] === 'string' && g[gk[j]].trim() !== '') return true;
+      }
+    }
+    var lists = Object.keys(LIST_DEFS);
+    for (var k = 0; k < lists.length; k++) {
+      var rows = d[lists[k]] || [];
+      for (var r = 0; r < rows.length; r++) {
+        var row = rows[r];
+        var fields = LIST_DEFS[lists[k]].fields;
+        for (var f = 0; f < fields.length; f++) {
+          var v = row[fields[f].key];
+          if (typeof v === 'string' && v.trim() !== '') return true;
+        }
+        if (row.givenLog && Object.keys(row.givenLog).length) return true;
+      }
+    }
+    return false;
+  }
+
   /* ---------- actions ---------- */
   document.getElementById('btn-sample').addEventListener('click', function () {
-    var hasContent = data.recipient.name || data.medications.length || data.contacts.length;
-    if (hasContent && !window.confirm('Load the sample data? It will replace everything currently in the form.')) return;
+    if (recordHasContent(data) && !window.confirm('Load the sample data? It will replace everything currently in the form, including any notes, appointments, or details you have entered.')) return;
     data = normalize(JSON.parse(JSON.stringify(SAMPLE)));
     bindScalars();
     renderAllLists();
@@ -476,7 +507,10 @@
         var d = new Date(parsed.exported);
         if (!isNaN(d.getTime())) when = d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
       }
-      if (!window.confirm('Restore the backup from ' + when + '? It will replace everything currently in the app.')) return;
+      /* Restore ALWAYS confirms (no content check): it replaces the
+         entire current record, even one holding only a note or a
+         single appointment. */
+      if (!window.confirm('Restore the backup from ' + when + '? This replaces EVERYTHING currently in the app — the record you have now will be gone.')) return;
       data = normalize(candidate);
       bindScalars();
       renderAllLists();
