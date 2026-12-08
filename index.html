@@ -100,7 +100,7 @@
         <textarea data-bind="recipient.conditions" placeholder="e.g. Type 2 diabetes, mild dementia, arthritis in both knees"></textarea></label>
       <label class="field"><span>Allergies</span>
         <textarea data-bind="recipient.allergies" placeholder="e.g. Penicillin (rash), peanuts. Write &quot;None known&quot; if there are none."></textarea></label>
-      <label class="field"><span>Critical precautions</span>
+      <label class="field field-alert"><span><svg aria-hidden="true"><use href="#i-shield"/></svg>Critical precautions</span>
         <textarea data-bind="recipient.precautions" placeholder="e.g. Swallowing risk — thin liquids only, sit fully upright for meals. High fall risk — never leave her standing alone. These print in red, right beside the allergies."></textarea></label>
       <label class="field"><span>Mobility</span>
         <textarea data-bind="recipient.mobility" placeholder="e.g. Uses a walker at home. Needs a steady arm on stairs. No driving."></textarea></label>
@@ -244,7 +244,7 @@
 <footer class="app-footer">Caregiver Handoff <span class="heart">&#10084;</span> Made for families who care for each other.</footer>
 
 <div id="preview-dialog" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="preview-title">
-  <div class="modal-card modal-wide">
+  <div class="modal-card modal-wide" tabindex="-1">
     <h2 id="preview-title">Before you print — check the handoff</h2>
     <p>This preview shows <strong>exactly what the printed sheet includes</strong>, so you can check precisely what leaves the app before you print or save it as a PDF.</p>
     <div id="preview-summary" class="preview-summary"></div>

@@ -753,8 +753,7 @@
   /* The Print button opens the redacted preview first, so the user
      sees exactly what leaves the app before printing or saving PDF. */
   document.getElementById('btn-print').addEventListener('click', function () {
-    renderPreview();
-    previewDialog.hidden = false;
+    openPreview();
   });
   window.addEventListener('beforeprint', buildPrintSheet);
 
@@ -763,6 +762,65 @@
      printed sheet includes (the access group is never in it).
      Sharing is the printed / PDF sheet only. */
   var previewDialog = document.getElementById('preview-dialog');
+  var previewCard = previewDialog.querySelector('.modal-card');
+  var previewReturnFocus = null;
+
+  /* Focus management for the modal preview: focus moves into the
+     dialog on open, Tab is trapped inside it, the background page is
+     inert while it is open, Escape closes it, and focus returns to
+     the control that opened it. */
+  function setBackgroundInert(on) {
+    Array.prototype.forEach.call(document.body.children, function (el) {
+      if (el !== previewDialog) el.inert = on;
+    });
+  }
+
+  function openPreview() {
+    renderPreview();
+    previewReturnFocus = document.activeElement;
+    previewDialog.hidden = false;
+    setBackgroundInert(true);
+    previewCard.focus();
+  }
+
+  function closePreview() {
+    previewDialog.hidden = true;
+    setBackgroundInert(false);
+    if (previewReturnFocus && document.contains(previewReturnFocus)) {
+      previewReturnFocus.focus();
+    }
+    previewReturnFocus = null;
+  }
+
+  function previewFocusables() {
+    var nodes = previewDialog.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), ' +
+      'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    return Array.prototype.filter.call(nodes, function (el) {
+      return el.getClientRects().length > 0;
+    });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (previewDialog.hidden) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closePreview();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    var f = previewFocusables();
+    if (!f.length) { e.preventDefault(); return; }
+    var idx = f.indexOf(document.activeElement);
+    if (e.shiftKey && idx <= 0) {
+      e.preventDefault();
+      f[f.length - 1].focus();
+    } else if (!e.shiftKey && (idx === -1 || idx === f.length - 1)) {
+      e.preventDefault();
+      f[0].focus();
+    }
+  });
 
   function sectionStatus() {
     var r = data.recipient, m = data.medical;
@@ -802,10 +860,10 @@
     window.print();
   });
   document.getElementById('btn-preview-close').addEventListener('click', function () {
-    previewDialog.hidden = true;
+    closePreview();
   });
   previewDialog.addEventListener('click', function (e) {
-    if (e.target === previewDialog) previewDialog.hidden = true;
+    if (e.target === previewDialog) closePreview();
   });
 
 

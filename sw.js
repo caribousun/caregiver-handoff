@@ -7,7 +7,7 @@
    ever consults this app's own cache, never the origin-wide cache
    storage. */
 const CACHE_PREFIX = 'caregiver-handoff-';
-const CACHE = 'caregiver-handoff-v7';
+const CACHE = 'caregiver-handoff-v8';
 const SHELL = [
   './',
   './index.html',

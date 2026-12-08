@@ -89,13 +89,19 @@ header.app-header .rule {
 .jump-nav::-webkit-scrollbar { display: none; }
 .jump-nav a {
   flex: 0 0 auto;
+  display: inline-flex; align-items: center;
+  min-height: 44px;
   color: var(--teal-deep); text-decoration: none;
   font-size: 0.86rem; font-weight: 650;
   padding: 7px 13px; border-radius: 999px;
   background: var(--teal-soft);
   transition: background 0.2s var(--ease);
 }
-.jump-nav a:hover, .jump-nav a:focus-visible { background: #cfe7e2; outline: none; }
+.jump-nav a:hover { background: #cfe7e2; }
+.jump-nav a:focus-visible {
+  background: #cfe7e2;
+  outline: 3px solid var(--teal-deep); outline-offset: 2px;
+}
 section.card { scroll-margin-top: 66px; }
 
 /* ---------- Layout & cards ---------- */
@@ -154,6 +160,31 @@ input:focus, textarea:focus, select:focus {
   background: #fff;
   border-color: var(--teal);
   box-shadow: 0 0 0 4px rgba(13, 116, 110, 0.16);
+}
+
+/* ---------- Critical precautions: alert treatment in the editor too ----------
+   Matches the printed sheet's .alert callout (red border, soft-red
+   ground, dark-red label) so the most safety-critical field carries
+   its weight while it is being entered, not only in the output. */
+label.field.field-alert {
+  border: 1.5px solid var(--warn);
+  background: var(--warn-soft);
+  border-radius: 14px;
+  padding: 12px 14px 14px;
+}
+label.field.field-alert > span {
+  display: flex; align-items: center; gap: 7px;
+  color: #8f2f20; font-weight: 750;
+}
+label.field.field-alert > span svg { width: 19px; height: 19px; flex: 0 0 auto; }
+label.field.field-alert textarea {
+  background: #fff;
+  border-color: rgba(179, 64, 46, 0.45);
+  margin-bottom: 0;
+}
+label.field.field-alert textarea:focus {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 4px rgba(179, 64, 46, 0.18);
 }
 
 /* ---------- Dynamic rows ---------- */
@@ -415,7 +446,11 @@ footer.app-footer .heart { color: var(--teal); }
 }
 .print-opt {
   display: flex; gap: 10px; align-items: flex-start;
-  font-size: 0.95rem; color: #33463f; padding: 0 4px;
+  font-size: 0.95rem; color: #33463f;
+  /* Generous padding = a >=44px tap target for the given-times
+     checkbox, even though the box itself stays a tidy 22px. */
+  padding: 11px 8px; margin: -4px -4px 0;
+  border-radius: 12px;
   cursor: pointer;
 }
 .print-opt input[type="checkbox"] {
@@ -456,6 +491,7 @@ footer.app-footer .heart { color: var(--teal); }
   box-shadow: var(--shadow-lift);
 }
 .modal-card.modal-wide { max-width: 840px; }
+.modal-card:focus { outline: none; }
 .modal-card h2 { margin: 0 0 8px; color: var(--teal-deep); font-size: 1.3rem; }
 .modal-card p { margin: 0 0 12px; }
 .modal-card .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
