@@ -66,7 +66,7 @@
 <header class="app-header">
   <svg class="mark" aria-hidden="true"><use href="#i-heart-hands"/></svg>
   <h1>Caregiver Handoff</h1>
-  <p>Everything a substitute caregiver needs, in one place, ready to print or share.</p>
+  <p>Everything a substitute caregiver needs, in one place, on one clear sheet.</p>
   <div class="rule"></div>
 </header>
 
@@ -100,6 +100,8 @@
         <textarea data-bind="recipient.conditions" placeholder="e.g. Type 2 diabetes, mild dementia, arthritis in both knees"></textarea></label>
       <label class="field"><span>Allergies</span>
         <textarea data-bind="recipient.allergies" placeholder="e.g. Penicillin (rash), peanuts. Write &quot;None known&quot; if there are none."></textarea></label>
+      <label class="field"><span>Critical precautions</span>
+        <textarea data-bind="recipient.precautions" placeholder="e.g. Swallowing risk — thin liquids only, sit fully upright for meals. High fall risk — never leave her standing alone. These print in red, right beside the allergies."></textarea></label>
       <label class="field"><span>Mobility</span>
         <textarea data-bind="recipient.mobility" placeholder="e.g. Uses a walker at home. Needs a steady arm on stairs. No driving."></textarea></label>
       <label class="field"><span>Communication notes</span>
@@ -198,7 +200,7 @@
           <svg aria-hidden="true"><use href="#i-shield"/></svg>
           <strong>Private access details</strong>
         </div>
-        <p class="private-note">Passwords and access codes live here, in the app only. They are <strong>never included in the printed handoff sheet</strong>, so the sheet can be shared or posted in the home safely.</p>
+        <p class="private-note">Passwords and access codes live here, in the app only. They are <strong>never included in the printed handoff sheet</strong>. Share only with the caregiver.</p>
         <label class="field"><span>Wi-Fi password</span>
           <input type="text" data-bind="access.wifiPassword" placeholder="The password for the network above"></label>
         <label class="field"><span>Alarm code</span>
@@ -211,11 +213,21 @@
   </form>
 
   <div class="actions">
-    <button type="button" class="btn-primary" id="btn-print">Print Handoff Sheet</button>
+    <button type="button" class="btn-primary" id="btn-print">Preview Handoff Sheet</button>
+    <label class="print-opt"><input type="checkbox" id="opt-given" checked>
+      <span>Include today's given medication times on the printed sheet</span></label>
+    <p class="share-guidance">Share only with the caregiver.</p>
+    <div class="pair">
+      <button type="button" class="btn-ghost" id="btn-backup">Download backup</button>
+      <button type="button" class="btn-ghost" id="btn-restore">Restore from backup</button>
+    </div>
     <div class="pair">
       <button type="button" class="btn-ghost" id="btn-sample">Load sample data</button>
       <button type="button" class="btn-danger-ghost" id="btn-clear">Clear everything</button>
     </div>
+  </div>
+  <div id="save-warning" class="save-warning" role="alert" hidden>
+    <strong>Warning:</strong> your last change could not be saved on this device — its storage is full or unavailable. Download a backup now so your information is not lost when this page closes.
   </div>
   <p class="saved-note" id="saved-note" role="status">Saved on this device &#10003;</p>
 
@@ -223,12 +235,28 @@
     <svg aria-hidden="true"><use href="#i-shield"/></svg>
     <div>
       <strong>Your privacy is protected.</strong>
-      <p>Everything you type here is saved only on this device, in this browser. Nothing is sent anywhere, there are no accounts, and there is no tracking. Clearing the form or your browser data removes it for good.</p>
+      <p>Everything you type here is saved only on this device, in this browser. Nothing is sent anywhere, there are no accounts, and there is no tracking. Download a backup file any time to keep your information safe, and clearing the form or your browser data removes it for good.</p>
     </div>
   </div>
 </main>
 
 <footer class="app-footer">Caregiver Handoff <span class="heart">&#10084;</span> Made for families who care for each other.</footer>
+
+<div id="preview-dialog" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="preview-title">
+  <div class="modal-card modal-wide">
+    <h2 id="preview-title">Before you print — check the handoff</h2>
+    <p>This preview shows <strong>exactly what the printed sheet includes</strong>, so you can check precisely what leaves the app before you print or save it as a PDF.</p>
+    <div id="preview-summary" class="preview-summary"></div>
+    <p class="share-guidance">Share only with the caregiver.</p>
+    <div id="preview-sheet" class="sheet-paper"></div>
+    <div class="pair">
+      <button type="button" class="btn-primary" id="btn-preview-print">Print / Save as PDF</button>
+      <button type="button" class="btn-ghost" id="btn-preview-close">Back to editing</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="file-restore" accept=".json,application/json" hidden>
 
 <div id="print-sheet" aria-hidden="true"></div>
 

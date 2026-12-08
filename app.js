@@ -2,11 +2,13 @@
    Caregiver Handoff — application logic
    Plain script, no dependencies, no network calls.
    All data lives in localStorage on this device only.
+   Sharing is the printed / PDF sheet only, previewed first.
    ============================================================ */
 (function () {
   'use strict';
 
   var STORAGE_KEY = 'caregiver-handoff-v1';
+  var PRINT_OPTS_KEY = 'caregiver-handoff-printopts';
 
   var LIST_DEFS = {
     medications: {
@@ -52,12 +54,12 @@
 
   function emptyData() {
     return {
-      recipient: { name: '', preferredName: '', dob: '', conditions: '', allergies: '', mobility: '', communication: '' },
+      recipient: { name: '', preferredName: '', dob: '', conditions: '', allergies: '', precautions: '', mobility: '', communication: '' },
       medical: { primaryDoctor: '', primaryDoctorPhone: '', specialists: '', pharmacy: '', pharmacyPhone: '', hospital: '', insurance: '' },
       notes: { important: '' },
       house: { wifiNetwork: '', pets: '', meals: '', other: '' },
       /* Private access details: stored on device, shown in the app,
-         and deliberately NEVER referenced by the print template. */
+         and deliberately NEVER included in the printed sheet. */
       access: { wifiPassword: '', alarmCode: '', locks: '' },
       medications: [], routine: [], contacts: [], appointments: []
     };
@@ -70,6 +72,7 @@
       dob: 'March 4, 1948',
       conditions: 'Type 2 diabetes, mild dementia, arthritis in both knees.',
       allergies: 'Penicillin causes a rash. No peanuts.',
+      precautions: 'High fall risk — use the gait belt for every transfer and never leave her standing alone. Swallowing: thin liquids only, and she must sit fully upright during meals.',
       mobility: 'Uses a walker inside the house. Needs a steady arm on stairs. Please do not let her drive.',
       communication: 'Hard of hearing in the left ear. Speak slowly, face her, and keep sentences short. Reading glasses are on the nightstand.'
     },
@@ -97,9 +100,9 @@
       locks: 'Spare key is under the blue flower pot by the back door. Garage code 7734 (fictional sample).'
     },
     medications: [
-      { name: 'Metformin', dose: '500 mg, one tablet', time: '8:00 a.m. and 8:00 p.m.', notes: 'Always with food. Morning and evening slots of the blue pill box.' },
-      { name: 'Lisinopril', dose: '10 mg, one tablet', time: '8:00 a.m.', notes: 'For blood pressure. Morning slot of the blue pill box.' },
-      { name: 'Vitamin D3', dose: '1000 IU, one softgel', time: '8:00 a.m.', notes: 'With breakfast.' }
+      { name: 'Metformin', dose: '500 mg, one tablet', time: '8:00 a.m. and 8:00 p.m.', notes: 'Always with food. Morning and evening slots of the blue pill box.', givenLog: {} },
+      { name: 'Lisinopril', dose: '10 mg, one tablet', time: '8:00 a.m.', notes: 'For blood pressure. Morning slot of the blue pill box.', givenLog: {} },
+      { name: 'Vitamin D3', dose: '1000 IU, one softgel', time: '8:00 a.m.', notes: 'With breakfast.', givenLog: {} }
     ],
     routine: [
       { time: '7:00 a.m.', activity: 'Wake up, bathroom, wash and dress', notes: 'She likes tea before breakfast.' },
@@ -123,32 +126,76 @@
     ]
   };
 
-  var data = load();
-  var savedTimer = null;
+  /* ---------- data hygiene ----------
+     normalize() rebuilds any parsed object (from localStorage, a
+     backup file) into the exact known shape:
+     unknown fields are dropped, missing fields default to ''. */
+  function sanitizeGivenLog(log) {
+    var clean = {};
+    if (!log || typeof log !== 'object') return clean;
+    Object.keys(log).forEach(function (day) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      if (!Array.isArray(log[day])) return;
+      var stamps = log[day].filter(function (t) {
+        return typeof t === 'string' && /^\d{1,2}:\d{2}$/.test(t);
+      });
+      if (stamps.length) clean[day] = stamps;
+    });
+    return clean;
+  }
+
+  function normalize(parsed) {
+    var base = emptyData();
+    if (!parsed || typeof parsed !== 'object') return base;
+    ['recipient', 'medical', 'notes', 'house', 'access'].forEach(function (g) {
+      if (parsed[g] && typeof parsed[g] === 'object') {
+        Object.keys(base[g]).forEach(function (k) {
+          if (typeof parsed[g][k] === 'string') base[g][k] = parsed[g][k];
+        });
+      }
+    });
+    ['medications', 'routine', 'contacts', 'appointments'].forEach(function (g) {
+      if (Array.isArray(parsed[g])) {
+        base[g] = parsed[g].map(function (row) {
+          var clean = {};
+          LIST_DEFS[g].fields.forEach(function (f) {
+            clean[f.key] = row && typeof row[f.key] === 'string' ? row[f.key] : '';
+          });
+          if (g === 'medications') clean.givenLog = sanitizeGivenLog(row && row.givenLog);
+          return clean;
+        });
+      }
+    });
+    return base;
+  }
 
   function load() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return emptyData();
-      var parsed = JSON.parse(raw);
-      var base = emptyData();
-      for (var k in base) {
-        if (parsed[k] !== undefined) base[k] = parsed[k];
-      }
-      return base;
+      return normalize(JSON.parse(raw));
     } catch (e) {
       return emptyData();
     }
   }
 
+  var data = load();
+  var savedTimer = null;
+
   function save() {
+    var warn = document.getElementById('save-warning');
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      if (warn) warn.hidden = true;
       var note = document.getElementById('saved-note');
       note.classList.add('show');
       clearTimeout(savedTimer);
       savedTimer = setTimeout(function () { note.classList.remove('show'); }, 1800);
-    } catch (e) { /* storage unavailable: app still works for this session */ }
+    } catch (e) {
+      /* Storage full or unavailable: the change lives only in memory
+         for now. Warn visibly so the user can back up before losing it. */
+      if (warn) warn.hidden = false;
+    }
   }
 
   function getPath(path) {
@@ -186,10 +233,81 @@
     el.style.height = Math.min(el.scrollHeight + 4, 320) + 'px';
   }
 
+  /* ---------- medication given log ---------- */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function nowTime() {
+    var d = new Date();
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function fmtStamp(t) {
+    var p = String(t).split(':');
+    var h = parseInt(p[0], 10);
+    var ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12; if (h === 0) h = 12;
+    return h + ':' + p[1] + ' ' + ap;
+  }
+  function givenToday(row) {
+    var log = row.givenLog;
+    if (!log || typeof log !== 'object') return [];
+    var arr = log[todayKey()];
+    return Array.isArray(arr) ? arr : [];
+  }
+
+  function buildGivenBar(row) {
+    var bar = document.createElement('div');
+    bar.className = 'given-bar';
+    function draw() {
+      bar.innerHTML = '';
+      var stamps = givenToday(row);
+      var label = document.createElement('span');
+      label.className = 'given-label';
+      label.textContent = stamps.length
+        ? 'Given today: ' + stamps.map(fmtStamp).join(', ')
+        : 'Not marked given today yet.';
+      var mark = document.createElement('button');
+      mark.type = 'button';
+      mark.className = 'btn-given';
+      mark.textContent = '\u2713 Mark given';
+      mark.addEventListener('click', function () {
+        if (!row.givenLog || typeof row.givenLog !== 'object') row.givenLog = {};
+        var key = todayKey();
+        if (!Array.isArray(row.givenLog[key])) row.givenLog[key] = [];
+        row.givenLog[key].push(nowTime());
+        save();
+        draw();
+      });
+      bar.appendChild(label);
+      bar.appendChild(mark);
+      if (stamps.length) {
+        var undo = document.createElement('button');
+        undo.type = 'button';
+        undo.className = 'btn-undo';
+        undo.textContent = 'Undo last';
+        undo.addEventListener('click', function () {
+          var key = todayKey();
+          if (row.givenLog && Array.isArray(row.givenLog[key])) {
+            row.givenLog[key].pop();
+            if (!row.givenLog[key].length) delete row.givenLog[key];
+          }
+          save();
+          draw();
+        });
+        bar.appendChild(undo);
+      }
+    }
+    draw();
+    return bar;
+  }
+
   /* ---------- dynamic lists ---------- */
-  function blankRow(def) {
+  function blankRow(name) {
     var row = {};
-    def.fields.forEach(function (f) { row[f.key] = ''; });
+    LIST_DEFS[name].fields.forEach(function (f) { row[f.key] = ''; });
+    if (name === 'medications') row.givenLog = {};
     return row;
   }
 
@@ -265,6 +383,7 @@
       });
 
       wrap.appendChild(grid);
+      if (name === 'medications') wrap.appendChild(buildGivenBar(row));
       wrap.appendChild(remove);
       container.appendChild(wrap);
     });
@@ -292,7 +411,7 @@
   document.querySelectorAll('[data-add]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var name = btn.getAttribute('data-add');
-      data[name].push(blankRow(LIST_DEFS[name]));
+      data[name].push(blankRow(name));
       renderList(name);
       save();
       var container = document.getElementById(LIST_DEFS[name].container);
@@ -305,7 +424,7 @@
   document.getElementById('btn-sample').addEventListener('click', function () {
     var hasContent = data.recipient.name || data.medications.length || data.contacts.length;
     if (hasContent && !window.confirm('Load the sample data? It will replace everything currently in the form.')) return;
-    data = JSON.parse(JSON.stringify(SAMPLE));
+    data = normalize(JSON.parse(JSON.stringify(SAMPLE)));
     bindScalars();
     renderAllLists();
     save();
@@ -324,7 +443,64 @@
 
   document.getElementById('handoff-form').addEventListener('submit', function (e) { e.preventDefault(); });
 
-  /* ---------- print sheet ---------- */
+  /* ---------- backup export / import ---------- */
+  document.getElementById('btn-backup').addEventListener('click', function () {
+    var payload = { app: 'caregiver-handoff', version: 1, exported: new Date().toISOString(), data: data };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'caregiver-handoff-backup-' + todayKey() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  });
+
+  var fileInput = document.getElementById('file-restore');
+  document.getElementById('btn-restore').addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () {
+    var file = fileInput.files && fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    file.text().then(function (text) {
+      var parsed;
+      try { parsed = JSON.parse(text); } catch (e) { parsed = null; }
+      var candidate = parsed && parsed.data ? parsed.data : parsed;
+      if (!candidate || typeof candidate !== 'object' || typeof candidate.recipient !== 'object' || candidate.recipient === null) {
+        window.alert('That file does not look like a Caregiver Handoff backup. Nothing was changed.');
+        return;
+      }
+      var when = 'an unknown date';
+      if (parsed.exported) {
+        var d = new Date(parsed.exported);
+        if (!isNaN(d.getTime())) when = d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+      }
+      if (!window.confirm('Restore the backup from ' + when + '? It will replace everything currently in the app.')) return;
+      data = normalize(candidate);
+      bindScalars();
+      renderAllLists();
+      save();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }).catch(function () {
+      window.alert('That file could not be read. Nothing was changed.');
+    });
+  });
+
+  /* ---------- print options ---------- */
+  var printOpts = { given: true };
+  try {
+    var po = JSON.parse(localStorage.getItem(PRINT_OPTS_KEY) || 'null');
+    if (po && typeof po.given === 'boolean') printOpts.given = po.given;
+  } catch (e) { /* defaults apply */ }
+  var optGiven = document.getElementById('opt-given');
+  optGiven.checked = printOpts.given;
+  optGiven.addEventListener('change', function () {
+    printOpts.given = optGiven.checked;
+    try { localStorage.setItem(PRINT_OPTS_KEY, JSON.stringify(printOpts)); } catch (e) {}
+  });
+
+  /* ---------- handoff sheet (used by print + preview) ---------- */
   var PS_MARK =
     '<svg class="ps-mark" viewBox="0 0 48 48" aria-hidden="true">' +
     '<path d="M24 35.6C19.4 31.2 12.6 25.9 12.6 19.7c0-3.9 3-6.5 6.3-6.5 2.2 0 4.1 1.2 5.1 3.1.9-1.9 2.9-3.1 5.1-3.1 3.3 0 6.3 2.6 6.3 6.5 0 6.2-6.8 11.5-11.4 15.9z" fill="#0d746e"/>' +
@@ -364,23 +540,23 @@
     return '<section class="ps-sec' + (cls ? ' ' + cls : '') + '"><h2>' + esc(title) + '</h2>' + inner + '</section>';
   }
 
-  function buildPrintSheet() {
-    var r = data.recipient, m = data.medical, h = data.house;
+  function sheetHTML(d, includeGiven) {
+    var r = d.recipient, m = d.medical, h = d.house;
     var name = r.name || 'Care Recipient';
     var now = new Date();
     var updated = now.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
     var out = '';
 
     out += '<div class="ps-head"><div class="ps-brand">' + PS_MARK + '<div><h1>Caregiver Handoff</h1>' +
-      '<p class="ps-meta">Care instructions and daily plan &middot; Updated ' + esc(updated) + '</p></div></div>' +
+      '<p class="ps-meta">Care instructions and daily plan &middot; Printed ' + esc(updated) + '</p></div></div>' +
       '<div class="for">Care for<b>' + esc(name) + '</b>' +
       (r.preferredName ? 'Prefers to be called ' + esc(r.preferredName) : '') + '</div></div>' +
       '<div class="ps-goldrule"></div>';
 
     var emergency = '<p><b>Call 911 first</b> for any emergency, then call the contacts below.</p>';
-    if (data.contacts.length) {
+    if (d.contacts.length) {
       emergency += table(['Name', 'Relation', { t: 'Phone', cls: 'c-phone' }, 'Notes'],
-        data.contacts.map(function (c) { return [c.name, c.relation, c.phone, c.notes]; }));
+        d.contacts.map(function (c) { return [c.name, c.relation, c.phone, c.notes]; }));
     } else {
       emergency += emptyLine('No emergency contacts recorded.');
     }
@@ -390,24 +566,32 @@
     about += kv('Date of birth', r.dob);
     about += kv('Conditions', r.conditions);
     if (r.allergies) about += '<div class="alert"><b>Allergies:</b> ' + esc(r.allergies) + '</div>';
+    if (r.precautions) about += '<div class="alert"><b>Critical precautions:</b> ' + esc(r.precautions) + '</div>';
     about += kv('Mobility', r.mobility);
     about += kv('Communication', r.communication);
-    if (!r.dob && !r.conditions && !r.mobility && !r.communication && !r.allergies) {
+    if (!r.dob && !r.conditions && !r.mobility && !r.communication && !r.allergies && !r.precautions) {
       about += emptyLine('No recipient details recorded yet.');
     }
     out += psSec('About ' + (r.preferredName || name), about);
 
     var meds = '';
-    if (data.medications.length) {
-      meds += table(['Medication', 'Dose', 'Time', 'Notes'],
-        data.medications.map(function (x) { return [x.name, x.dose, x.time, x.notes]; }));
+    if (d.medications.length) {
+      var showGiven = !!includeGiven && d.medications.some(function (x) { return givenToday(x).length > 0; });
+      var medHeaders = ['Medication', 'Dose', 'Time', 'Notes'];
+      if (showGiven) medHeaders.push('Given today');
+      meds += table(medHeaders,
+        d.medications.map(function (x) {
+          var cells = [x.name, x.dose, x.time, x.notes];
+          if (showGiven) cells.push(givenToday(x).map(fmtStamp).join(', '));
+          return cells;
+        }));
     } else meds += emptyLine('No medications recorded.');
     out += psSec('Medications', meds, 'flow');
 
     var routine = '';
-    if (data.routine.length) {
+    if (d.routine.length) {
       routine += table(['Time', 'Activity', 'Notes'],
-        data.routine.map(function (x) { return [x.time, x.activity, x.notes]; }));
+        d.routine.map(function (x) { return [x.time, x.activity, x.notes]; }));
     } else routine += emptyLine('No routine recorded.');
     out += psSec('Daily Routine', routine, 'flow');
 
@@ -423,21 +607,21 @@
     out += psSec('Doctors and Pharmacy', doctors);
 
     var appts = '';
-    if (data.appointments.length) {
+    if (d.appointments.length) {
       appts += table(['When', 'Appointment', 'Where', 'Transport'],
-        data.appointments.map(function (x) { return [x.when, x.what, x.where, x.transport]; }));
+        d.appointments.map(function (x) { return [x.when, x.what, x.where, x.transport]; }));
     } else appts += emptyLine('No appointments recorded.');
     out += psSec('Appointments', appts);
 
     out += psSec('Important Notes',
-      data.notes.important ? para(data.notes.important) : emptyLine('No notes recorded.'));
+      d.notes.important ? para(d.notes.important) : emptyLine('No notes recorded.'));
 
     /* House Notes print from the non-secret fields only. The `access`
        group (Wi-Fi password, alarm code, locks/keys) is intentionally
        not referenced anywhere in this template: exclusion by design. */
     var house = '';
     house += kv('Wi-Fi network', h.wifiNetwork);
-    house += kv('Pets'.replace('pets', 'Pets'), h.pets);
+    house += kv('Pets', h.pets);
     house += kv('Meals and food', h.meals);
     house += kv('Other', h.other);
     if (!h.wifiNetwork && !h.pets && !h.meals && !h.other) {
@@ -450,18 +634,76 @@
     out += '<div class="ps-foot"><span class="ps-foot-brand">' + PS_MARK + 'Caregiver Handoff</span>' +
       '<span>Prepared ' + esc(updated) + ' &middot; Keep this sheet where the caregiver can find it.</span></div>';
 
-    document.getElementById('print-sheet').innerHTML = out;
+    return out;
   }
 
+  function buildPrintSheet() {
+    document.getElementById('print-sheet').innerHTML = sheetHTML(data, printOpts.given);
+  }
+
+  /* The Print button opens the redacted preview first, so the user
+     sees exactly what leaves the app before printing or saving PDF. */
   document.getElementById('btn-print').addEventListener('click', function () {
+    renderPreview();
+    previewDialog.hidden = false;
+  });
+  window.addEventListener('beforeprint', buildPrintSheet);
+
+  /* ---------- redacted handoff preview ----------
+     Before anything leaves the app, the user sees exactly what the
+     printed sheet includes (the access group is never in it).
+     Sharing is the printed / PDF sheet only. */
+  var previewDialog = document.getElementById('preview-dialog');
+
+  function sectionStatus() {
+    var r = data.recipient, m = data.medical;
+    function counted(n, noun) {
+      return n ? n + ' ' + noun + (n === 1 ? '' : 's') : 'none recorded';
+    }
+    var aboutBits = [r.dob, r.conditions, r.allergies, r.precautions, r.mobility, r.communication]
+      .filter(function (v) { return !!v; }).length;
+    var doctorBits = [m.primaryDoctor, m.specialists, m.pharmacy, m.hospital, m.insurance]
+      .filter(function (v) { return !!v; }).length;
+    var houseBits = [data.house.wifiNetwork, data.house.pets, data.house.meals, data.house.other]
+      .filter(function (v) { return !!v; }).length;
+    return [
+      ['In an Emergency', counted(data.contacts.length, 'contact')],
+      ['About ' + (r.preferredName || r.name || 'the recipient'), aboutBits ? 'included' : 'none recorded'],
+      ['Medications', counted(data.medications.length, 'medication') + (printOpts.given ? ', with today\u2019s given times' : '')],
+      ['Daily Routine', counted(data.routine.length, 'step')],
+      ['Doctors and Pharmacy', doctorBits ? 'included' : 'none recorded'],
+      ['Appointments', counted(data.appointments.length, 'appointment')],
+      ['Important Notes', data.notes.important ? 'included' : 'none recorded'],
+      ['House Notes', houseBits ? 'included' : 'none recorded']
+    ];
+  }
+
+  function renderPreview() {
+    document.getElementById('preview-sheet').innerHTML = sheetHTML(data, printOpts.given);
+    var items = sectionStatus().map(function (s) {
+      return '<li><b>' + esc(s[0]) + '</b> \u2014 ' + esc(s[1]) + '</li>';
+    }).join('');
+    document.getElementById('preview-summary').innerHTML =
+      '<strong>The printed sheet includes:</strong><ul>' + items + '</ul>' +
+      '<p class="excluded">Never included: Wi-Fi password, alarm code, locks and keys. Those stay in the app only.</p>';
+  }
+
+  document.getElementById('btn-preview-print').addEventListener('click', function () {
     buildPrintSheet();
     window.print();
   });
-  window.addEventListener('beforeprint', buildPrintSheet);
+  document.getElementById('btn-preview-close').addEventListener('click', function () {
+    previewDialog.hidden = true;
+  });
+  previewDialog.addEventListener('click', function (e) {
+    if (e.target === previewDialog) previewDialog.hidden = true;
+  });
+
 
   /* ---------- init ---------- */
   bindScalars();
   renderAllLists();
+  buildPrintSheet();
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
